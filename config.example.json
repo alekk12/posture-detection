@@ -1,0 +1,19 @@
+{
+  "quick": true,
+  "tune": false,
+  "backend": "catboost",
+  "raw_dir": "./data/raw",
+  "proc_dir": "./data/processed",
+  "feat_dir": "./data/features",
+  "out_dir": "./data/out_quick2",
+  "train_tasks": ["task1"],
+  "target_map": {"original_pos":null, "orgin_pos2":"map_pos","orig_pos3":"map_pos"},
+  "fusion": "fitted",
+  "decoder": "learned",
+  "class_alpha": 0.5,
+  "train_cap": 60000,
+  "params": {"random_strength": 2.0, "gpu_ram_part": 0.8},
+  "workers": 10,
+  "ram_budget_gb": 6,
+  "predict_chunk": 50000
+}
