@@ -8,6 +8,9 @@ from .config import NULL, Cfg
 from .pipeline import Index, Router, rec_labels
 
 def goal_of(baby, split):
+    """The pipeline has two goals, 
+    goal1: predict on same subject, new task
+    goal2: predict on new subject (heldout or completely new)"""
     if baby in split["folds"]:
         return "goal1_dev_routed"
     if baby in set(split["test"]):

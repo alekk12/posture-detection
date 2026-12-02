@@ -23,6 +23,7 @@ def score_rows(meta, babies, cfg: Cfg):
     return np.flatnonzero(m)
 
 def tune_scale(idx, scale, babies, inner, classes, cfg: Cfg, seed):
+    """ Tunes each scale of the model using Optuna"""
     import optuna
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     tab = idx.tabs[scale]
@@ -65,6 +66,7 @@ def _initial_params(cfg: Cfg):
     return p
 
 def tune_settings(idx, babies, classes, cfg: Cfg, seed):
+    """Split into inner folds and tune each scale"""
     ref = idx.tabs[cfg.ref_scale].meta
     inner = splits.inner_folds(babies, ref, classes, cfg, seed)
     out, notes = {}, {"inner_folds": inner}

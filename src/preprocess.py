@@ -10,15 +10,18 @@ from .config import FS, NULL, PLACEMENTS, Cfg
 STEM = re.compile('^(?P<baby>[^_]+)_(?P<timepoint>[^_]+)_(?P<task>[^_.]+)')
 
 def parse_stem(stem: str):
+    """Split STEM into baby, timepoint, task"""
     m = STEM.match(stem)
     if not m:
         raise ValueError(f'stem {stem!r} is not {{baby}}_{{timepoint}}_{{task}}')
     return (m.group('baby'), m.group('timepoint'), m.group('task'))
 
 def _sos(cut, fs, btype, order=2):
+    """Butterworth filter"""
     return butter(order, cut / (0.5 * fs), btype=btype, output='sos')
 
 def fill_nonfinite(M: np.ndarray):
+    """Interpolate non finite values such as NaNs"""
     M = np.array(M, np.float64)
     t = np.arange(len(M))
     for j in range(M.shape[1]):
@@ -28,14 +31,15 @@ def fill_nonfinite(M: np.ndarray):
         M[:, j] = np.interp(t, t[ok], M[ok, j]) if ok.any() else 0.0
     return M
 
-
 def split_ac_dc(M: np.ndarray, cut=2.0, fs=FS):
+    """Splits signal into low pass and high pass"""
     lo = _sos(cut, fs, 'low')
     hi = _sos(cut, fs, 'high')
     F = fill_nonfinite(M)
     return (sosfiltfilt(lo, F, axis=0).astype(np.float32), sosfiltfilt(hi, F, axis=0).astype(np.float32))
 
 def frozen(X: np.ndarray, min_len: int):
+    """Detects dead sensors"""
     same = np.r_[False, (np.diff(X, axis=0) == 0).all(axis=1)]
     start = np.flatnonzero(~same)
     end = np.r_[start[1:], len(X)]
@@ -46,6 +50,7 @@ def frozen(X: np.ndarray, min_len: int):
     return out
 
 def label_frames(times: np.ndarray, ev: pd.DataFrame, drop: set) -> np.ndarray:
+    """Add class labels from events data for all samples in times"""
     lab = np.full(len(times), NULL, dtype=object)
     if ev is None or not len(ev):
         return lab
@@ -58,11 +63,10 @@ def label_frames(times: np.ndarray, ev: pd.DataFrame, drop: set) -> np.ndarray:
     return lab
 
 def parse_id(value):
+    """Split file id into baby,timepoint,task. TO DO add error handling, skip files that do not have 3"""
     parts = str(value).split('_')
-    if len(parts) == 1:
+    if len(parts) < 3:
         return (parts[0], None, None)
-    if len(parts) == 2:
-        return (parts[0], parts[1], None)
     return (parts[0], parts[1], parts[2])
 
 def _id_shape(series):
@@ -70,6 +74,7 @@ def _id_shape(series):
     return (int(n.min()), int(n.max()))
 
 def _events_for(ev_all, baby, timepoint, task):
+    """Select events for given baby timepoitn task"""
     if ev_all is None or not len(ev_all):
         return (None, '')
     m = ev_all['baby'].astype(str) == str(baby)
@@ -84,10 +89,11 @@ def _events_for(ev_all, baby, timepoint, task):
     sub = ev_all.loc[m]
     warn = ''
     if len(sub) and 'task' not in used:
-        warn = 'events carry no task id; the same events are being applied to every task of this baby/timepoint. `latency` is recording-relative, so verify this is intended'
+        warn = 'events carry no task id'
     return (sub, warn)
 
 def check_events(sub, times, rec):
+    """Print warning for mismatch between signal/event"""
     msgs = []
     if sub is None or not len(sub):
         return ['no events matched']
@@ -100,6 +106,7 @@ def check_events(sub, times, rec):
     return msgs
 
 def _one(args):
+    """Process one recording"""
     path, ev_all, cfg, excluded = args
     stem = os.path.basename(path).split('.')[0].replace('_data', '')
     baby, timepoint, task = parse_stem(stem)
@@ -155,6 +162,7 @@ def _one(args):
     return msg
 
 def load_events(raw_dir: str):
+    """Create data frame with events in all recordings"""
     files = [f for f in os.listdir(raw_dir) if 'events' in f]
     if not files:
         return None
@@ -194,6 +202,7 @@ def load_events(raw_dir: str):
     return ev
 
 def run(cfg: Cfg, excluded=('claps', 'undefined')):
+    """Preprocess recordings in parellel, fallback to workers=1"""
     os.makedirs(cfg.proc_dir, exist_ok=True)
     ev = load_events(cfg.raw_dir)
     files = sorted((os.path.join(cfg.raw_dir, f) for f in os.listdir(cfg.raw_dir) if f.endswith(('.txt', '.csv')) and 'events' not in f))

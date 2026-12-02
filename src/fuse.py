@@ -5,6 +5,7 @@ from .weights import class_weights
 EPS = 1e-9
 
 def kernel(n, kind="triangular"):
+    """Sets flat or triangualr weights on the window"""
     if kind == "uniform":
         return np.ones(n, np.float32)
     x = np.linspace(-1, 1, n, dtype=np.float32)
@@ -73,6 +74,7 @@ def _nll(theta, L, y, fw, K, S, l2, w0, b0):
     return loss, np.concatenate([gw.ravel(), gb])
 
 def stack_for_fit(grids, labels, max_n, seed):
+    """Stack grids and labels for fitting, max_n sets subsample max size"""
     Ls, ys = [], []
     for r, G in grids.items():
         Ls.append(log_stack(G))

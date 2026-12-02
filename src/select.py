@@ -20,6 +20,7 @@ def block_of(col):
     return col.split("__")[0]
 
 def sample_rows(rows, n, seed):
+    """Select random sample of rows"""
     rows = np.asarray(rows)
     if len(rows) <= n:
         return rows
@@ -33,6 +34,7 @@ def n_unique(V):
     return step.sum(0) + finite.any(0)
 
 def label_free_filter(V, cfg: Cfg):
+    """Remove features with many NaNs, close to 0 variance"""
     finite = np.isfinite(V)
     nan_ok = (1.0 - finite.mean(0)) <= cfg.sel_max_nan
     with np.errstate(all="ignore"):
@@ -48,6 +50,7 @@ def ranks(V):
     return R
 
 def class_scores(R, y, w, k):
+    """Scores features per class, 1 vs all and F statistic"""
     W = w.sum()
     gm = (w[:, None] * R).sum(0) / W
     gv = (w[:, None] * (R - gm) ** 2).sum(0) / W
@@ -84,9 +87,11 @@ def candidate_order(d, fstat, per_class):
     return order
 
 def qbin(r, nbins):
+    """MI rank bins"""
     return np.minimum((r * nbins).astype(int), nbins - 1)
 
 def mi_norm(a, b, nbins):
+    """Calculate normalized mutual inforamtion between two features that are binned"""
     j = np.bincount(a * nbins + b, minlength=nbins * nbins).reshape(nbins, nbins)
     j = j / j.sum()
     px, py = j.sum(1), j.sum(0)
@@ -97,6 +102,7 @@ def mi_norm(a, b, nbins):
     return mi / h if h > EPS else 0.0
 
 def prune(R, order, cols, cfg: Cfg):
+    """Remove features that are redundant"""
     n_max = cfg.sel_max_features
     if cfg.sel_redundancy == "none":
         return order[:n_max]

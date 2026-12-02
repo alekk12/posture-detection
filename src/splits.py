@@ -19,6 +19,7 @@ def baby_table(meta: pd.DataFrame, classes, cfg: Cfg):
     return babies, np.stack([per[b] for b in babies])
 
 def _cpsat(P, fracs, min_per, seed, timeout=60.0):
+    """Splits data into folds, rare classes have to be in every fold"""
     try:
         from ortools.sat.python import cp_model
     except ImportError:
@@ -56,6 +57,7 @@ def _cpsat(P, fracs, min_per, seed, timeout=60.0):
                      for i in range(n)])
 
 def _greedy(P, fracs, seed):
+    """Greedy fallback for splitting the data if cpsat cannot be download"""
     T = P.sum(0)
     w = 1.0 / np.sqrt(np.maximum(T, 1.0))
     A = np.zeros((len(fracs), P.shape[1]))

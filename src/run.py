@@ -7,27 +7,21 @@ import joblib
 from . import data, score, splits
 from .config import Cfg, load_cfg
 from .pipeline import Index, fit_quick, fit_router
-
 STAGES = ("preprocess", "features", "split", "fit", "score")
-
 RUNTIME_ONLY = ("raw_dir", "proc_dir", "feat_dir", "out_dir", "scratch", "workers",
                 "win_chunk", "ram_budget_gb", "predict_chunk", "tiou")
-
 def fingerprint(cfg: Cfg):
     model = {k: v for k, v in cfg.to_dict().items() if k not in RUNTIME_ONLY}
     return hashlib.sha1(json.dumps(model, sort_keys=True, default=str).encode()).hexdigest()[:12]
 
-
 def out(cfg, name):
     return os.path.join(cfg.out_dir, name)
-
 
 def load_index(cfg: Cfg):
     data.check_target_map(cfg)
     tabs = {s: data.load_scale(cfg, s) for s in cfg.scale_names()}
     recs = set().union(*(set(t.meta["rec"]) for t in tabs.values()))
     return Index(tabs, data.load_frames(cfg, sorted(recs)))
-
 
 def stage_split(cfg, idx, classes):
     meta = idx.tabs[cfg.ref_scale].meta
@@ -39,13 +33,11 @@ def stage_split(cfg, idx, classes):
     print(rep.to_string(index=False))
     return sp
 
-
 def stage_fit(cfg, idx, classes, sp):
     router = (fit_quick if cfg.quick else fit_router)(idx, sp, classes, cfg)
     joblib.dump(dict(router=router, classes=classes, split=sp, cfg=cfg.to_dict(),
                      fingerprint=fingerprint(cfg)), out(cfg, "router.joblib"))
     return router
-
 
 def stage_score(cfg, idx, classes, sp, router):
     recs = idx.recordings({b for b in idx.baby_of.values() if router.can_predict(b)})
@@ -58,7 +50,6 @@ def stage_score(cfg, idx, classes, sp, router):
     print(summary.round(4).to_string(index=False))
     return summary
 
-
 def load_router(cfg, classes, sp):
     b = joblib.load(out(cfg, "router.joblib"))
     if b["fingerprint"] != fingerprint(cfg):
@@ -68,7 +59,6 @@ def load_router(cfg, classes, sp):
     if b["split"] != sp:
         raise ValueError("split.json differs from the split the router was fitted on")
     return b["router"]
-
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="imu4")
@@ -81,7 +71,6 @@ def main(argv=None):
         os.makedirs(d, exist_ok=True)
     with open(out(cfg, "config_used.json"), "w") as f:
         json.dump(cfg.to_dict(), f, indent=1, default=str)
-
     if "preprocess" in a.stage:
         from . import preprocess
         preprocess.run(cfg)
@@ -101,7 +90,6 @@ def main(argv=None):
         else load_router(cfg, classes, sp)
     if "score" in a.stage:
         stage_score(cfg, idx, classes, sp, router)
-
 
 if __name__ == "__main__":
     main()

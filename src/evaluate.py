@@ -4,6 +4,7 @@ import pandas as pd
 from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 
 def window_metrics(y, pred, classes, weights=None, null_idx=None, null_in_macro=False):
+    """Calculates precision, recall, F1, macro F1"""
     k = len(classes)
     lab = list(range(k))
     p, r, f, s = precision_recall_fscore_support(y, pred, labels=lab, average=None, zero_division=0, sample_weight=weights)
@@ -23,6 +24,7 @@ def iou(a, b):
     return inter / union if union > 0 else 0.0
 
 def match(gt, pr, tau):
+    """one to one matching of predicted segments, works best when bouts are not fragmented"""
     cand = sorted(((iou(g[1:], p[1:]), i, j) for i, g in enumerate(gt) for j, p in enumerate(pr) if g[0] == p[0] and iou(g[1:], p[1:]) >= tau), key=lambda t: -t[0])
     ug, up, pairs = (set(), set(), [])
     for v, i, j in cand:

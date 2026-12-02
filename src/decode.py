@@ -14,6 +14,7 @@ def segments(path, t):
     return [(int(path[a]), float(t[a]), float(t[min(b, len(t) - 1)]))
             for a, b in runs(path)]
 def viterbi(logp, logA):
+    """Ddecode using probabilties and transition matrix"""
     T, K = logp.shape
     dp = np.empty((T, K))
     bp = np.empty((T, K), np.int32)
@@ -29,6 +30,7 @@ def viterbi(logp, logA):
     return path
 
 def enforce_min_duration(path, logp, min_dur):
+    """Merge short bouts, below annotator accuracy, into the most likely neighbor"""
     p = path.copy()
     for _ in range(len(p)):
         rr = runs(p)
@@ -41,6 +43,7 @@ def enforce_min_duration(path, logp, min_dur):
     return p
 
 def close_gaps(path, max_gap, null_idx):
+    """Fill short gaps between bouts"""
     if max_gap <= 0:
         return path
     p = path.copy()

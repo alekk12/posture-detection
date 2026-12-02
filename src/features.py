@@ -18,6 +18,7 @@ def _demean(x):
     return x - x.mean(-1, keepdims=True)
 
 def moments(x):
+    """Mean, SD, skew, KURT for each window"""
     m = x.mean(-1)
     d = x - m[..., None]
     m2 = (d ** 2).mean(-1)
@@ -27,6 +28,7 @@ def moments(x):
     return (m, np.sqrt(np.clip(m2, 0, None)), m3 / c ** 1.5, m4 / c ** 2 - 3.0)
 
 def spectra(x, fs):
+    """Spectral features"""
     B, N = x.shape
     X = np.abs(rfft(_demean(x), axis=-1))
     f = np.arange(X.shape[-1], dtype=np.float32) * (fs / N)
@@ -42,6 +44,7 @@ def spectra(x, fs):
     return dict(energy=pw.sum(-1), entropy=ent, centroid=cen, bandwidth=bw, rolloff=roll, peak_ratio=pwn.max(-1), max_freq=f[pw.argmax(-1)], lowhigh=lo / np.clip(1.0 - lo, EPS, None))
 
 def autocorr_peak(x, fs):
+    """Autocorrelation features, show rhytm"""
     B, N = x.shape
     d = _demean(x)
     n2 = 1 << int(np.ceil(np.log2(2 * N)))
@@ -60,6 +63,7 @@ def autocorr_peak(x, fs):
     return (h.astype(np.float32), np.where(has, pk / fs, 0.0).astype(np.float32))
 
 def perm_entropy(x, order=3, delay=1):
+    """Calculates the complexity of the signal"""
     B, N = x.shape
     L = N - delay * (order - 1)
     if L < 2:
@@ -75,6 +79,7 @@ def perm_entropy(x, order=3, delay=1):
     return (-np.where(p > 0, p * np.log(p + EPS), 0.0).sum(-1) / np.log(nfac)).astype(np.float32)
 
 def higuchi(x, kmax=8):
+    """Higuchi fractal dimension"""
     B, N = x.shape
     lk, xk = ([], [])
     for k in range(1, kmax + 1):
@@ -98,6 +103,7 @@ def higuchi(x, kmax=8):
     return ((Y - Y.mean(-1, keepdims=True)) * Xc).sum(-1) / (Xc ** 2).sum()
 
 def sparc(speed, fs, fc=10.0, amp_th=0.05):
+    """Movement smootheness based on SPARC"""
     B, N = speed.shape
     nfft = 1 << int(np.ceil(np.log2(max(N, 8))) + 2)
     M = np.abs(rfft(speed, n=nfft, axis=-1))
@@ -117,6 +123,7 @@ def sparc(speed, fs, fc=10.0, amp_th=0.05):
     return (-step.sum(-1)).astype(np.float32)
 
 def ldlj(speed, fs):
+    """Log dimensionless jerk, shows smoothness"""
     dt = 1.0 / fs
     v = np.clip(np.abs(speed).max(-1), EPS, None)
     T = speed.shape[-1] * dt
@@ -125,6 +132,7 @@ def ldlj(speed, fs):
     return np.where(d > 0, -np.log(np.clip(d, EPS, None)), np.nan).astype(np.float32)
 
 def heading(acc, mag):
+    """Magnetic heading if the norm of MAG in the room is satified"""
     a = acc.mean(1)
     phi = np.arctan2(a[:, 1], a[:, 2])
     th = np.arctan2(-a[:, 0], np.hypot(a[:, 1], a[:, 2]))
@@ -138,6 +146,7 @@ def heading(acc, mag):
     return (np.sqrt(-2 * np.log(r)).astype(np.float32), (up[:, -1] - up[:, 0]).astype(np.float32))
 
 def coherence(a, b, fs, band=(0.5, 5.0), nseg=4):
+    """Coherence between two signals in given band"""
     B, N = a.shape
     L = max(N // nseg, 8)
     if N < 2 * L:
@@ -155,11 +164,13 @@ def coherence(a, b, fs, band=(0.5, 5.0), nseg=4):
     return (C[:, m].mean(-1) if m.any() else np.full(B, np.nan)).astype(np.float32)
 
 def symmetry(a, b):
+    """Correlation between two signals after subtracing the window mean"""
     da, db = (_demean(a), _demean(b))
     d = da.std(-1) * db.std(-1)
     return np.where(d > EPS, (da * db).mean(-1) / np.clip(d, EPS, None), np.nan)
 
 def xcorr_max(a, b):
+    """Maximum cross correlation between signals a and b at any lag"""
     za = _demean(a) / np.clip(a.std(-1, keepdims=True), EPS, None)
     zb = _demean(b) / np.clip(b.std(-1, keepdims=True), EPS, None)
     n = a.shape[-1]
@@ -211,12 +222,14 @@ def window_bounds(times, win, stride, n_use):
     return (s[ok], e[ok])
 
 def soft_labels(pos_codes, s, n_use, k):
+    """Returns what fraction of each class is inside each window"""
     T = len(pos_codes)
     oh = np.zeros((T + 1, k), np.int32)
     oh[1:] = np.eye(k, dtype=np.int32)[pos_codes].cumsum(0)
     return (oh[s + n_use] - oh[s]).astype(np.float32) / n_use
 
 def extract_one(args):
+    """Calculate features for one recording at one scale"""
     path, scale, cfg, classes = args
     win, stride = cfg.scales[scale]
     n_nom = cfg.nominal(scale)
